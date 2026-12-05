@@ -480,7 +480,7 @@ st.markdown("Comparative evaluation of supervised ML algorithms trained on an 80
 def train_and_compare_models(df):
     ml_df = df.copy()
     dept_col = [c for c in ml_df.columns if "department" in c.lower()][0]
-    adm_col = [c for c in ml_df.columns if "admission" in c.lower() and "status"  in c.lower()][0]
+    adm_col = [c for c in ml_df.columns if ml_df[c].astype(str).str.contains("Not Admission", case=False, na=False).any()][0]
 
     req_cols = ["Patient Age", "Patient Gender", dept_col, adm_col, "Patient Waittime"]
     ml_df = ml_df[req_cols].dropna()
