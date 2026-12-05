@@ -462,3 +462,142 @@ st.caption(
     "Healthcare Operations Analytics | DAV Mini Project | "
     "Developed using Python, Streamlit, Pandas and Plotly"
 )
+# ==========================================
+# MACHINE LEARNING MODELS & COMPARISON TABLE
+# ==========================================
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.tree import DecisionTreeRegressor, DecisionTreeClassifier
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, accuracy_score, f1_score
+import numpy as np
+
+st.divider()
+st.header("🤖 Machine Learning Models & Performance Comparison")
+st.markdown("Comparative evaluation of supervised ML algorithms trained on an 80:20 train-test split of hospital operational records.")
+
+@st.cache_resource
+def train_and_compare_models(df):
+    ml_df = df.copy()
+    dept_col = [c for c in ml_df.columns if "department" in c.lower()][0]
+    adm_col = [c for c in ml_df.columns if "admission" in c.lower() and "date" not in c.lower()][0]
+
+    req_cols = ["Patient Age", "Patient Gender", dept_col, adm_col, "Patient Waittime"]
+    ml_df = ml_df[req_cols].dropna()
+    ml_df_encoded = pd.get_dummies(ml_df, columns=["Patient Gender", dept_col], drop_first=False)
+
+    # --- TASK 1: REGRESSION (Predict Patient Waittime) ---
+    X_reg = ml_df_encoded.drop(columns=["Patient Waittime", adm_col])
+    y_reg = ml_df_encoded["Patient Waittime"]
+    X_tr_r, X_te_r, y_tr_r, y_te_r = train_test_split(X_reg, y_reg, test_size=0.2, random_state=42)
+
+    reg_models = {
+        "Linear Regression": LinearRegression(),
+        "Decision Tree Regressor": DecisionTreeRegressor(max_depth=8, random_state=42),
+        "Random Forest Regressor": RandomForestRegressor(n_estimators=100, max_depth=8, random_state=42),
+    }
+
+    reg_results = []
+    trained_regs = {}
+    for name, model in reg_models.items():
+        model.fit(X_tr_r, y_tr_r)
+        preds = model.predict(X_te_r)
+        mae = mean_absolute_error(y_te_r, preds)
+        rmse = np.sqrt(mean_squared_error(y_te_r, preds))
+        r2 = r2_score(y_te_r, preds)
+        reg_results.append({
+            "Model Name": name,
+            "Task": "Wait-Time Prediction (Regression)",
+            "MAE (mins) ↓": round(mae, 2),
+            "RMSE (mins) ↓": round(rmse, 2),
+            "R² Score ↑": round(r2, 4),
+        })
+        trained_regs[name] = model
+
+    reg_comp_df = pd.DataFrame(reg_results).sort_values(by="MAE (mins) ↓", ascending=True)
+    best_reg_name = reg_comp_df.iloc[0]["Model Name"]
+
+    # --- TASK 2: CLASSIFICATION (Predict Admission vs Not Admission) ---
+    X_clf = ml_df_encoded.drop(columns=[adm_col])
+    y_clf = (ml_df[adm_col].astype(str).str.strip() == "Admission").astype(int)
+    X_tr_c, X_te_c, y_tr_c, y_te_c = train_test_split(X_clf, y_clf, test_size=0.2, random_state=42)
+
+    clf_models = {
+        "Logistic Regression": LogisticRegression(max_iter=1000),
+        "Decision Tree Classifier": DecisionTreeClassifier(max_depth=8, random_state=42),
+        "Random Forest Classifier": RandomForestClassifier(n_estimators=100, max_depth=8, random_state=42),
+    }
+
+    clf_results = []
+    trained_clfs = {}
+    for name, model in clf_models.items():
+        model.fit(X_tr_c, y_tr_c)
+        preds = model.predict(X_te_c)
+        acc = accuracy_score(y_te_c, preds) * 100
+        f1 = f1_score(y_te_c, preds, zero_division=0) * 100
+        clf_results.append({
+            "Model Name": name,
+            "Task": "Admission Status (Classification)",
+            "Test Accuracy (%) ↑": round(acc, 2),
+            "F1-Score (%) ↑": round(f1, 2),
+        })
+        trained_clfs[name] = model
+
+    clf_comp_df = pd.DataFrame(clf_results).sort_values(by="Test Accuracy (%) ↑", ascending=False)
+    best_clf_name = clf_comp_df.iloc[0]["Model Name"]
+
+    return (
+        reg_comp_df, clf_comp_df,
+        trained_regs[best_reg_name], trained_clfs[best_clf_name],
+        best_reg_name, best_clf_name,
+        X_reg.columns.tolist(), X_clf.columns.tolist(), dept_col
+    )
+
+(
+    reg_table, clf_table,
+    best_reg_model, best_clf_model,
+    best_reg_label, best_clf_label,
+    reg_cols, clf_cols, dept_col_name
+) = train_and_compare_models(data)
+
+# --- DISPLAY COMPARISON TABLES SIDE BY SIDE ---
+t_col1, t_col2 = st.columns(2)
+
+with t_col1:
+    st.subheader("1. Wait-Time Regression Models")
+    st.dataframe(reg_table, use_container_width=True, hide_index=True)
+    st.caption(f"✅ Best Regression Model: **{best_reg_label}** (Lowest MAE)")
+
+with t_col2:
+    st.subheader("2. Admission Classification Models")
+    st.dataframe(clf_table, use_container_width=True, hide_index=True)
+    st.caption(f"✅ Best Classification Model: **{best_clf_label}** (Highest Accuracy)")
+
+# --- INTERACTIVE SIMULATOR USING THE WINNING MODELS ---
+st.subheader("🎯 Live Patient Triage Predictor (Using Best Models)")
+s1, s2, s3 = st.columns(3)
+with s1:
+    sim_age = st.slider("Patient Age", 1, 100, 40)
+with s2:
+    sim_gender = st.selectbox("Patient Gender", sorted(data["Patient Gender"].dropna().unique()))
+with s3:
+    sim_dept = st.selectbox("Department", sorted(data[dept_col_name].dropna().unique()))
+
+input_row = {
+    "Patient Age": sim_age,
+    f"Patient Gender_{sim_gender}": 1,
+    f"{dept_col_name}_{sim_dept}": 1
+}
+
+X_sim_r = pd.DataFrame([input_row]).reindex(columns=reg_cols, fill_value=0)
+pred_wait = best_reg_model.predict(X_sim_r)[0]
+
+input_row["Patient Waittime"] = pred_wait
+X_sim_c = pd.DataFrame([input_row]).reindex(columns=clf_cols, fill_value=0)
+pred_prob = best_clf_model.predict_proba(X_sim_c)[0][1] * 100
+pred_label = "Admission Required" if pred_prob >= 50 else "Outpatient (Not Admission)"
+
+st.success(
+    f"**Predicted Wait Time ({best_reg_label}):** `{pred_wait:.1f} mins`  |  "
+    f"**Predicted Outcome ({best_clf_label}):** `{pred_label}` (`{pred_prob:.1f}%` probability)"
+)
