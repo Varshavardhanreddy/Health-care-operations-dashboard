@@ -480,7 +480,7 @@ st.markdown("Comparative evaluation of supervised ML algorithms trained on an 80
 def train_and_compare_models(df):
     ml_df = df.copy()
     dept_col = [c for c in ml_df.columns if "department" in c.lower()][0]
-    adm_col = [c for c in ml_df.columns if "admission" in c.lower() and "date" not in c.lower()][0]
+    adm_col = [c for c in ml_df.columns if "admission" in c.lower() and "status"  in c.lower()][0]
 
     req_cols = ["Patient Age", "Patient Gender", dept_col, adm_col, "Patient Waittime"]
     ml_df = ml_df[req_cols].dropna()
@@ -519,7 +519,9 @@ def train_and_compare_models(df):
 
     # --- TASK 2: CLASSIFICATION (Predict Admission vs Not Admission) ---
     X_clf = ml_df_encoded.drop(columns=[adm_col])
-    y_clf = (ml_df[adm_col].astype(str).str.strip() == "Admission").astype(int)
+    y_clf = ml_df[adm_col].astype(str).str.strip().str.lower().apply(
+        lambda x: 0 if ("not" in x or x in ["no", "0", "false", "nan", ""]) else 1
+    )
     X_tr_c, X_te_c, y_tr_c, y_te_c = train_test_split(X_clf, y_clf, test_size=0.2, random_state=42)
 
     clf_models = {
