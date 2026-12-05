@@ -558,7 +558,7 @@ def train_and_compare_models(df):
     best_reg_model, best_clf_model,
     best_reg_label, best_clf_label,
     reg_cols, clf_cols, dept_col_name
-) = train_and_compare_models(data)
+) = train_and_compare_models(df)
 
 # --- DISPLAY COMPARISON TABLES SIDE BY SIDE ---
 t_col1, t_col2 = st.columns(2)
@@ -579,9 +579,9 @@ s1, s2, s3 = st.columns(3)
 with s1:
     sim_age = st.slider("Patient Age", 1, 100, 40)
 with s2:
-    sim_gender = st.selectbox("Patient Gender", sorted(data["Patient Gender"].dropna().unique()))
+    sim_gender = st.selectbox("Patient Gender", sorted(df["Patient Gender"].dropna().unique()))
 with s3:
-    sim_dept = st.selectbox("Department", sorted(data[dept_col_name].dropna().unique()))
+    sim_dept = st.selectbox("Department", sorted(df[dept_col_name].dropna().unique()))
 
 input_row = {
     "Patient Age": sim_age,
