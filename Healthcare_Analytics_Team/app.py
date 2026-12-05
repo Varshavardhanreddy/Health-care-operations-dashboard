@@ -30,8 +30,8 @@ st.divider()
 # LOAD DATASET
 # --------------------------------------------------
 
-FILE_PATH = "healthcare_analytics_patient_flow_data.csv"
-
+import os
+FILE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "healthcare_analytics_patient_flow_data.csv")
 @st.cache_data
 def load_data():
     data = pd.read_csv(FILE_PATH)
